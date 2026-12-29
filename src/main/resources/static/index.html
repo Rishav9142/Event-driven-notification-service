@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ws://localhost:8080 ws://127.0.0.1:8080; form-action 'self'; base-uri 'none'">
+<title>NotifyFlow · Delivery console</title>
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head><body>
+<nav><div><b><img src="/favicon.svg" width="34" alt="">NotifyFlow</b><span class="env">Local</span>
+<a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">Mailpit ↗</a>
+<a href="http://127.0.0.1:3000/d/notifyflow" target="_blank" rel="noreferrer">Grafana ↗</a>
+<button id="auth">Connect</button></div></nav>
+<main>
+<header><div><h1>Delivery console</h1><p>Send a task event and follow it through Kafka, the inbox and email.</p></div>
+<span id="connection" class="pill">Disconnected</span></header>
+<div id="notice" role="status" hidden></div>
+<div class="grid">
+<section><h2>New event</h2>
+<form id="send"><fieldset id="composer" disabled>
+<label for="type">Notification</label>
+<select id="type"><option value="TASK_ASSIGNED">Task assigned</option><option value="COMMENT_MENTIONED">Comment mention</option><option value="TASK_DUE">Due date reminder</option></select>
+<label for="title">Task title</label>
+<input id="title" value="Review the checkout API" maxlength="160" required>
+<div class="pair"><div><label for="task">Task ID</label>
+<input id="task" value="T-104" pattern="[A-Za-z0-9_\-]{1,64}" required></div>
+<div><label for="delay">Send</label><select id="delay"><option value="0">Immediately</option><option value="10">In 10 seconds</option><option value="60">In 1 minute</option></select></div></div>
+<button class="primary" type="submit">Send notification <span>→</span></button>
+</fieldset></form>
+</section>
+<section class="track">
+<div class="line"><h2>Delivery status</h2><button id="replay" disabled>Replay event</button></div>
+<div id="eventId">No event selected</div>
+<div class="step"><i>1</i><strong>PostgreSQL</strong><span class="pill" id="saved">Waiting</span></div>
+<div class="step"><i>2</i><strong>Kafka</strong><span class="pill" id="publication">Waiting</span></div>
+<div class="step"><i>3</i><strong>In-app inbox</strong><span class="pill" id="inbox">Waiting</span></div>
+<div class="step"><i>4</i><strong>Email</strong><span class="pill" id="email">Waiting</span></div>
+<p id="info">Send an event to track both delivery channels.</p>
+</section>
+</div>
+<section class="feed">
+<div class="line"><h2>Alex’s inbox <small>user-42</small></h2>
+<label class="pref"><input id="pref" type="checkbox" disabled> Email alerts</label>
+<button id="refresh" disabled>Refresh</button></div>
+<div id="items"><p>Connect your local demo to view recent alerts.</p></div>
+</section>
+</main>
+<dialog id="login">
+<form id="credentials"><h2>Connect local demo</h2>
+<p>Copy these two keys from the .env file created by scripts/setup.py. Access expires in 15 minutes.</p>
+<label for="producer">PRODUCER_TOKEN</label><input type="password" autocomplete="off" required id="producer">
+<label for="recipient">RECIPIENT_TOKEN</label><input type="password" autocomplete="off" required id="recipient">
+<p id="error" role="alert"></p>
+<div class="line"><button id="cancel" type="button">Cancel</button><button class="primary">Connect</button></div>
+</form></dialog>
+</body></html>

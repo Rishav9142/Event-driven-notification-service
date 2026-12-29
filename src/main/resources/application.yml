@@ -1,0 +1,54 @@
+spring:
+  application.name: notifyflow
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    timeout: 2s
+    connect-timeout: 2s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notifyflow}
+    username: notifyflow
+    password: ${DB_PASSWORD}
+    hikari.connection-timeout: 3000
+  flyway.locations: classpath:db/migration,classpath:db/demo
+  jackson.deserialization.fail-on-unknown-properties: true
+  task.scheduling.pool.size: 3
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      properties:
+        "[enable.idempotence]": true
+        "[max.block.ms]": 3000
+        "[request.timeout.ms]": 4000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    listener.ack-mode: record
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    properties:
+      "[mail.smtp.connectiontimeout]": 3000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+management:
+  endpoints.web.exposure.include: health,prometheus
+  health.mail.enabled: false
+logging.level.org.apache.kafka: WARN
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  error.include-message: never
+notifyflow:
+  producer-token: ${PRODUCER_TOKEN}
+  recipient-token: ${RECIPIENT_TOKEN}
+  second-token: ${SECOND_TOKEN}
+  operator-token: ${OPERATOR_TOKEN}
+  jwt-secret: ${JWT_SECRET}
+  metrics-key: ${METRICS_KEY}
+  requests-per-second: ${REQUESTS_PER_SECOND:50}

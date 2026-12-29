@@ -1,0 +1,356 @@
+openapi: 3.0.3
+info:
+  title: NotifyFlow
+  version: 0.2.0
+  description: Exchange a local client key for a short-lived bearer JWT. Only recipient tokens can request a single-use
+    WebSocket ticket.
+servers:
+- url: http://127.0.0.1:8080
+security:
+- bearer: []
+paths:
+  /v1/auth/token:
+    post:
+      operationId: login
+      security:
+      - clientKey: []
+      summary: Exchange a local client key for 15 minutes of API access
+      responses:
+        '200':
+          description: Access token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                  expiresIn:
+                    type: integer
+                  role:
+                    type: string
+                  subject:
+                    type: string
+        '401':
+          description: Invalid credentials
+  /v1/me/live-ticket:
+    post:
+      operationId: createLiveTicket
+      summary: Get a single-use ticket for /ws/inbox?ticket=... valid for 20 seconds
+      responses:
+        '200':
+          description: Socket ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    type: string
+                    format: uuid
+        '403':
+          description: Recipient only
+  /v1/events:
+    post:
+      operationId: acceptAssignment
+      summary: Accept a task notification, optionally deferred until deliverAt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assignment'
+      responses:
+        '202':
+          description: Assignment and outbox entry committed
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  eventId:
+                    type: string
+                    format: uuid
+                  state:
+                    type: string
+                    enum:
+                    - ACCEPTED
+        '200':
+          $ref: '#/components/responses/Status'
+        '400':
+          description: Invalid assignment or unknown recipient
+        '409':
+          description: Event ID already used with different data
+        '503':
+          description: Rate limiter or storage unavailable
+        '429':
+          description: Producer quota exceeded
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                example: 1
+  /v1/events/{id}:
+    get:
+      operationId: trackEvent
+      summary: Read channel status as the producer or operator
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/Status'
+        '404':
+          description: Unknown event
+  /v1/me/inbox:
+    get:
+      operationId: listInbox
+      summary: List up to 20 of the signed-in recipient's alerts
+      parameters:
+      - name: unread
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nextCursor:
+                    type: string
+                    format: uuid
+                    nullable: true
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        eventId:
+                          type: string
+                          format: uuid
+                        body:
+                          type: string
+                        createdAt:
+                          type: string
+                          format: date-time
+                        readAt:
+                          type: string
+                          format: date-time
+                          nullable: true
+  /v1/me/inbox/{id}/read:
+    put:
+      operationId: markRead
+      summary: Mark one owned alert read
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Read timestamp recorded or already present
+        '404':
+          description: No such item for this recipient
+  /v1/me/preferences:
+    get:
+      operationId: getPreferences
+      summary: Read current email preference
+      responses:
+        '200':
+          $ref: '#/components/responses/Preferences'
+    put:
+      operationId: updatePreferences
+      summary: Change email preference for future assignments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          $ref: '#/components/responses/Preferences'
+        '400':
+          description: Missing or invalid emailEnabled
+  /v1/admin/email/{id}/retry:
+    post:
+      operationId: retryEmail
+      summary: Requeue one failed job as an operator using its jobId
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 240
+      responses:
+        '202':
+          description: New retry cycle committed
+        '409':
+          description: Missing or ineligible job
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    clientKey:
+      type: apiKey
+      in: header
+      name: X-Client-Key
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Assignment:
+      type: object
+      additionalProperties: false
+      required:
+      - eventId
+      - type
+      - recipientId
+      - taskId
+      - taskTitle
+      - occurredAt
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          example: bc973bb0-88cb-4a3a-b648-6a21d107cbf8
+        type:
+          type: string
+          enum:
+          - TASK_ASSIGNED
+          - COMMENT_MENTIONED
+          - TASK_DUE
+        recipientId:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          example: user-42
+        taskId:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          example: T-104
+        taskTitle:
+          type: string
+          minLength: 1
+          maxLength: 160
+          example: Review checkout API
+        occurredAt:
+          type: string
+          format: date-time
+        deliverAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Earliest publish time. Omit for immediate dispatch.
+    Preferences:
+      type: object
+      required:
+      - emailEnabled
+      properties:
+        emailEnabled:
+          type: boolean
+  responses:
+    Preferences:
+      description: Current preference
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Preferences'
+    Status:
+      description: Saved request and current channel states
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              eventId:
+                type: string
+                format: uuid
+              acceptedAt:
+                type: string
+                format: date-time
+              publication:
+                type: string
+                enum:
+                - SCHEDULED
+                - QUEUED
+                - PUBLISHED
+              publishAttempts:
+                type: integer
+              inbox:
+                type: string
+                enum:
+                - PENDING_PROCESSING
+                - AVAILABLE
+              email:
+                type: string
+                enum:
+                - PENDING_PROCESSING
+                - SKIPPED
+                - PENDING
+                - SENDING
+                - SMTP_ACCEPTED
+                - RETRY_WAIT
+                - FAILED
+                - UNKNOWN
+              jobId:
+                type: string
+                format: uuid
+                nullable: true
+              nextTryAt:
+                type: string
+                format: date-time
+                nullable: true
+              lastError:
+                type: string
+                nullable: true
+              attempts:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    startedAt:
+                      type: string
+                      format: date-time
+                    finishedAt:
+                      type: string
+                      format: date-time
+                      nullable: true
+                    outcome:
+                      type: string
+                    error:
+                      type: string
+                      nullable: true
+              type:
+                type: string
+              deliverAt:
+                type: string
+                format: date-time
+                nullable: true

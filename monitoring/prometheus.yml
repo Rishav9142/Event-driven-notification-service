@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+scrape_configs:
+  - job_name: notifyflow
+    metrics_path: /actuator/prometheus
+    http_headers:
+      X-Metrics-Key:
+        files: [/run/secrets/metrics]
+    static_configs:
+      - targets: ["app:8080"]
