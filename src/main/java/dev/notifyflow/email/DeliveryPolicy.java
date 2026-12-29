@@ -1,6 +1,7 @@
 package dev.notifyflow.email;
 
 import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.net.UnknownHostException;
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -10,6 +11,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
+import org.eclipse.angus.mail.util.MailConnectException;
 import org.springframework.mail.MailSendException;
 
 import jakarta.mail.MessagingException;
@@ -38,7 +40,9 @@ record DeliveryPolicy(String state, String error, Integer delaySeconds) {
             };
             if (code >= 500 && code < 600) return new DeliveryPolicy("FAILED", "SMTP_" + code, null);
             if (code >= 400 && code < 500) return temporary("SMTP_" + code, attempt);
-            if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
+            // A failed connection attempt happens before SMTP DATA can be accepted.
+            if (cause instanceof MailConnectException || cause instanceof ConnectException
+                    || cause instanceof NoRouteToHostException || cause instanceof UnknownHostException) {
                 return temporary("CONNECTION_FAILED", attempt);
             }
             if (cause.getCause() != null) pending.addLast(cause.getCause());

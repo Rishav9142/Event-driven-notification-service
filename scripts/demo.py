@@ -44,7 +44,7 @@ def ready():
             with urlopen(BASE + "/actuator/health", timeout=3) as response:
                 if json.load(response).get("status") == "UP":
                     return
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, ConnectionError):
             pass
         time.sleep(1)
     raise RuntimeError("API not ready. Inspect docker compose logs app")
