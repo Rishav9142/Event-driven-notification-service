@@ -1,12 +1,14 @@
 package dev.notifyflow.email;
 
-import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
-import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
-import org.springframework.mail.MailSendException;
-
 import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.net.UnknownHostException;
 import java.util.concurrent.ThreadLocalRandom;
+
+import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
+import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
+import org.eclipse.angus.mail.util.MailConnectException;
+import org.springframework.mail.MailSendException;
 
 record DeliveryPolicy(String state, String error, Integer delaySeconds) {
     static DeliveryPolicy accepted() {
@@ -27,10 +29,13 @@ record DeliveryPolicy(String state, String error, Integer delaySeconds) {
             };
             if (code >= 500 && code < 600) return new DeliveryPolicy("FAILED", "SMTP_" + code, null);
             if (code >= 400 && code < 500) return temporary("SMTP_" + code, attempt);
-            if (cause instanceof ConnectException || cause instanceof UnknownHostException) {
+            // Angus wraps socket failures during connection setup, before any SMTP DATA.
+            if (cause instanceof MailConnectException || cause instanceof ConnectException
+                    || cause instanceof NoRouteToHostException || cause instanceof UnknownHostException) {
                 return temporary("CONNECTION_FAILED", attempt);
             }
         }
+
         // A read timeout may occur after the server accepted DATA. Do not send again blindly.
         return new DeliveryPolicy("UNKNOWN", "UNCERTAIN_SEND", null);
     }
