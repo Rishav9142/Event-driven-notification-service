@@ -1,6 +1,7 @@
 package dev.notifyflow.email;
 
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.MessagingException;
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.MailSendException;
@@ -19,6 +20,15 @@ class DeliveryPolicyTest {
         assertThat(DeliveryPolicy.classify(error, 2).delaySeconds()).isBetween(60, 62);
         assertThat(DeliveryPolicy.classify(error, 3).delaySeconds()).isBetween(300, 302);
         assertThat(DeliveryPolicy.classify(error, 4).state()).isEqualTo("FAILED");
+    }
+
+    @Test
+    void retriesConnectionsWrappedInMailExceptions() {
+        var mailFailure = new MessagingException("Could not connect");
+        mailFailure.setNextException(new ConnectException("Connection refused"));
+        var error = new MailSendException(Map.of("message", mailFailure));
+
+        assertThat(DeliveryPolicy.classify(error, 1).state()).isEqualTo("RETRY_WAIT");
     }
 
     @Test
