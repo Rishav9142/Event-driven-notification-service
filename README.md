@@ -131,8 +131,4 @@ python scripts/benchmark.py --count 1000 --rate 20
 
 Run the quota test with the default 50/s limit and no competing traffic. Leave a second between bursts. If an outage demo is interrupted, use `docker compose start mailpit` or `docker compose unpause kafka redis` as applicable. Use `docker compose down` to stop. Named volumes retain the database and broker. The captured mail and dashboard history are disposable.
 
-## Boundaries
 
-This is a portfolio service for localhost. The broker is single-node, Redis is local and the token issuer uses generated credentials for fixed demo identities. Before public deployment, use an identity provider, TLS, network isolation, broker and Redis access controls, input size limits, retention rules and an operations process for uncertain mail. The source application must also ensure every business event reaches this service. A source-side outbox is one way to do that.
-
-See [the project summary and interview walkthrough](docs/resume.md) for the evidence behind the résumé bullets.
